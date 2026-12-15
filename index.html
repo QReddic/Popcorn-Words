@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Popcorn Words Adventure!</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Tone.js for fun, synthesized kid-friendly sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Load Fredoka & Nunito fonts for a friendly, rounded, readable look -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 50%, #FDE68A 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-kid {
+            font-family: 'Fredoka', sans-serif;
+        }
+        /* Popcorn bounce and pop animations */
+        @keyframes popIn {
+            0% { transform: scale(0.5) rotate(-5deg); opacity: 0; }
+            70% { transform: scale(1.08) rotate(2deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px) rotate(-2deg); }
+            75% { transform: translateX(8px) rotate(2deg); }
+        }
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+        .popcorn-card {
+            background: radial-gradient(circle at 30% 30%, #FFFFFF 0%, #FFFDF5 65%, #FDE047 100%);
+            box-shadow: 0 12px 0 #F59E0B, 0 20px 25px -5px rgba(245, 158, 11, 0.3);
+            border: 4px solid #FBBF24;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .popcorn-card:active {
+            transform: translateY(6px);
+            box-shadow: 0 6px 0 #F59E0B, 0 10px 15px -3px rgba(245, 158, 11, 0.3);
+        }
+        .btn-3d {
+            transition: all 0.12s ease;
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2) !important;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-3 sm:p-6 text-slate-800">
+
+    <!-- Confetti Container -->
+    <div id="confetti-container" class="fixed inset-0 pointer-events-none z-50 overflow-hidden"></div>
+
+    <!-- Header & Bucket Counter -->
+    <header class="w-full max-w-3xl flex flex-wrap items-center justify-between gap-3 bg-white/90 backdrop-blur-md p-3 sm:p-4 rounded-3xl shadow-lg border-4 border-amber-300">
+        <div class="flex items-center gap-3">
+            <!-- SVG Popcorn Icon -->
+            <div class="w-12 h-12 sm:w-14 sm:h-14 bg-amber-100 rounded-2xl flex items-center justify-center border-2 border-amber-300 shadow-inner animate-float">
+                <svg viewBox="0 0 64 64" class="w-10 h-10">
+                    <!-- Popcorn puffs -->
+                    <circle cx="22" cy="22" r="10" fill="#FEF08A" stroke="#F59E0B" stroke-width="2"/>
+                    <circle cx="42" cy="22" r="10" fill="#FEF9C3" stroke="#F59E0B" stroke-width="2"/>
+                    <circle cx="32" cy="16" r="11" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2"/>
+                    <circle cx="18" cy="30" r="8" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2"/>
+                    <circle cx="46" cy="30" r="8" fill="#FEF08A" stroke="#F59E0B" stroke-width="2"/>
+                    <!-- Bucket -->
+                    <polygon points="14,30 50,30 44,58 20,58" fill="#EF4444" stroke="#B91C1C" stroke-width="2"/>
+                    <polygon points="23,30 31,30 29,58 24,58" fill="#FFFFFF"/>
+                    <polygon points="37,30 44,30 40,58 35,58" fill="#FFFFFF"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-kid text-2xl sm:text-3xl font-bold text-rose-600 tracking-wide">Popcorn Words!</h1>
+                <p class="text-xs sm:text-sm font-bold text-amber-700">Tap, listen, and pop every word!</p>
+            </div>
+        </div>
+
+        <!-- Mastered Progress Badge -->
+        <button type="button" onclick="switchMode('grid')" class="flex items-center gap-2 bg-amber-100 hover:bg-amber-200 px-4 py-2 rounded-2xl border-2 border-amber-400 transition cursor-pointer" title="View all words">
+            <span class="text-2xl">🍿</span>
+            <div class="text-left">
+                <div class="text-xs font-extrabold uppercase text-amber-800">Bucket</div>
+                <div class="font-kid text-lg sm:text-xl font-bold text-rose-600 leading-none">
+                    <span id="mastered-count">0</span> / <span id="total-count">44</span>
+                </div>
+            </div>
+        </button>
+    </header>
+
+    <!-- Navigation Mode Tabs -->
+    <nav class="w-full max-w-3xl grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 my-4">
+        <button type="button" id="tab-learn" onclick="switchMode('learn')" class="btn-3d font-kid text-base sm:text-lg font-bold py-3 px-2 rounded-2xl bg-rose-500 text-white shadow-[0_5px_0_#be123c] border-2 border-rose-400 flex items-center justify-center gap-1.5 cursor-pointer">
+            <span>📖</span> <span>Practice</span>
+        </button>
+        <button type="button" id="tab-game" onclick="switchMode('game')" class="btn-3d font-kid text-base sm:text-lg font-bold py-3 px-2 rounded-2xl bg-white text-slate-700 shadow-[0_5px_0_#cbd5e1] border-2 border-slate-200 flex items-center justify-center gap-1.5 cursor-pointer">
+            <span>🎯</span> <span>Pop Game</span>
+        </button>
+        <button type="button" id="tab-timetrial" onclick="switchMode('timetrial')" class="btn-3d font-kid text-base sm:text-lg font-bold py-3 px-2 rounded-2xl bg-white text-slate-700 shadow-[0_5px_0_#cbd5e1] border-2 border-slate-200 flex items-center justify-center gap-1.5 cursor-pointer">
+            <span>⏱️</span> <span>Time Trial</span>
+        </button>
+        <button type="button" id="tab-grid" onclick="switchMode('grid')" class="btn-3d font-kid text-base sm:text-lg font-bold py-3 px-2 rounded-2xl bg-white text-slate-700 shadow-[0_5px_0_#cbd5e1] border-2 border-slate-200 flex items-center justify-center gap-1.5 cursor-pointer">
+            <span>📋</span> <span>Word Chart</span>
+        </button>
+    </nav>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="w-full max-w-3xl flex-grow flex flex-col items-center justify-center my-2">
+
+        <!-- MODE 1: PRACTICE FLASHCARDS -->
+        <section id="view-learn" class="w-full flex flex-col items-center">
+            <!-- Row Filter Pills (matches the rows on the pink sheet!) -->
+            <div class="w-full flex items-center gap-2 overflow-x-auto pb-2 mb-3 px-1 justify-start sm:justify-center">
+                <button type="button" onclick="setRowFilter('all')" id="filter-all" class="filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-amber-500 text-white shadow-sm whitespace-nowrap cursor-pointer">All 44 Words</button>
+                <button type="button" onclick="setRowFilter('need')" id="filter-need" class="filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-white text-amber-800 border border-amber-300 whitespace-nowrap cursor-pointer">Still Learning</button>
+                <button type="button" onclick="setRowFilter(0)" id="filter-0" class="filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-white text-slate-600 border border-slate-200 whitespace-nowrap cursor-pointer">Row 1</button>
+                <button type="button" onclick="setRowFilter(1)" id="filter-1" class="filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-white text-slate-600 border border-slate-200 whitespace-nowrap cursor-pointer">Row 2</button>
+                <button type="button" onclick="setRowFilter(2)" id="filter-2" class="filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-white text-slate-600 border border-slate-200 whitespace-nowrap cursor-pointer">Row 3</button>
+                <button type="button" onclick="setRowFilter(3)" id="filter-3" class="filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-white text-slate-600 border border-slate-200 whitespace-nowrap cursor-pointer">Row 4</button>
+                <button type="button" onclick="setRowFilter(4)" id="filter-4" class="filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-white text-slate-600 border border-slate-200 whitespace-nowrap cursor-pointer">Row 5</button>
+                <button type="button" onclick="setRowFilter(5)" id="filter-5" class="filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-white text-slate-600 border border-slate-200 whitespace-nowrap cursor-pointer">Row 6</button>
+                <button type="button" onclick="setRowFilter(6)" id="filter-6" class="filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-white text-slate-600 border border-slate-200 whitespace-nowrap cursor-pointer">Row 7</button>
+                <button type="button" onclick="setRowFilter(7)" id="filter-7" class="filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-white text-slate-600 border border-slate-200 whitespace-nowrap cursor-pointer">Row 8</button>
+                <button type="button" onclick="setRowFilter(8)" id="filter-8" class="filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-white text-slate-600 border border-slate-200 whitespace-nowrap cursor-pointer">Row 9</button>
+            </div>
+
+            <!-- Big Popcorn Word Card -->
+            <div onclick="speakCurrentWord()" class="popcorn-card w-full max-w-md aspect-[4/3] rounded-[3rem] flex flex-col items-center justify-center p-6 relative cursor-pointer select-none my-2">
+                <!-- Top-left card index -->
+                <span id="card-counter" class="absolute top-5 left-7 text-sm font-extrabold text-amber-600 bg-amber-100 px-3 py-1 rounded-full">1 / 44</span>
+                
+                <!-- Top-right Star/Mastered badge -->
+                <div id="card-star" class="absolute top-4 right-6 text-3xl transition-transform duration-300">⭐</div>
+
+                <!-- The Word -->
+                <div id="flashcard-word" class="font-kid text-7xl sm:text-8xl font-bold text-slate-800 tracking-wide animate-pop-in text-center">
+                    I
+                </div>
+
+                <!-- Tap to hear prompt -->
+                <div class="mt-4 flex items-center gap-2 bg-sky-100 text-sky-700 px-4 py-1.5 rounded-full font-bold text-sm sm:text-base border border-sky-200">
+                    <span>🔊</span> <span>Tap card to hear word</span>
+                </div>
+            </div>
+
+            <!-- Action Controls -->
+            <div class="w-full max-w-md grid grid-cols-3 gap-3 mt-4">
+                <button type="button" onclick="prevCard()" class="btn-3d bg-white hover:bg-slate-50 text-slate-700 font-kid text-xl font-bold py-4 rounded-2xl shadow-[0_5px_0_#cbd5e1] border-2 border-slate-200 flex items-center justify-center gap-1 cursor-pointer">
+                    <span>⬅️</span> <span>Back</span>
+                </button>
+
+                <button type="button" id="btn-master" onclick="toggleMasteredCurrent()" class="btn-3d bg-emerald-500 hover:bg-emerald-600 text-white font-kid text-lg sm:text-xl font-bold py-4 px-2 rounded-2xl shadow-[0_5px_0_#047857] border-2 border-emerald-400 flex items-center justify-center gap-1 cursor-pointer">
+                    <span>🍿</span> <span id="btn-master-text">Got It!</span>
+                </button>
+
+                <button type="button" onclick="nextCard()" class="btn-3d bg-amber-400 hover:bg-amber-500 text-amber-950 font-kid text-xl font-bold py-4 rounded-2xl shadow-[0_5px_0_#d97706] border-2 border-amber-300 flex items-center justify-center gap-1 cursor-pointer">
+                    <span>Next</span> <span>➡️</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- MODE 2: POP THE WORD LISTENING GAME -->
+        <section id="view-game" class="hidden w-full flex flex-col items-center">
+            <div class="w-full max-w-xl bg-white/95 rounded-[2.5rem] p-5 sm:p-8 shadow-xl border-4 border-sky-300 text-center">
+                <div class="flex items-center justify-between mb-4">
+                    <span class="bg-sky-100 text-sky-800 font-extrabold px-4 py-1.5 rounded-full text-sm">
+                        Streak: <span id="game-streak" class="text-rose-600 text-base">0</span> 🔥
+                    </span>
+                    <button type="button" onclick="speakGameTarget()" class="btn-3d bg-sky-500 hover:bg-sky-600 text-white font-kid text-lg sm:text-xl font-bold px-5 py-2.5 rounded-2xl shadow-[0_4px_0_#0369a1] flex items-center gap-2 cursor-pointer">
+                        <span>🔊</span> <span>Hear Word Again</span>
+                    </button>
+                </div>
+
+                <h2 class="font-kid text-2xl sm:text-3xl font-bold text-slate-700 mb-6">
+                    Pop the popcorn that says...
+                </h2>
+
+                <!-- 4 Popcorn Choices -->
+                <div id="game-choices" class="grid grid-cols-2 gap-4 sm:gap-6 my-2">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- Feedback Banner -->
+                <div id="game-feedback" class="h-10 mt-5 flex items-center justify-center font-kid text-2xl font-bold text-emerald-600">
+                    Tap the speaker or pick a popcorn!
+                </div>
+            </div>
+        </section>
+
+        <!-- MODE 2.5: TIME TRIAL MODE -->
+        <section id="view-timetrial" class="hidden w-full flex flex-col items-center">
+            
+            <!-- STEP 1: SETUP & WORD SELECTION -->
+            <div id="tt-setup" class="w-full max-w-2xl bg-white/95 rounded-[2.5rem] p-5 sm:p-7 shadow-xl border-4 border-purple-300">
+                <div class="text-center mb-4">
+                    <h2 class="font-kid text-2xl sm:text-3xl font-bold text-purple-600">⏱️ Popcorn Time Trial!</h2>
+                    <p class="text-sm sm:text-base font-bold text-slate-600">Pick how many words (1 to 44) or tap specific words below!</p>
+                </div>
+
+                <!-- Quick Slider & Number Controls -->
+                <div class="bg-purple-50 rounded-3xl p-4 border-2 border-purple-200 mb-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-kid text-lg sm:text-xl font-bold text-purple-800">Words Selected:</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="adjustTTCount(-1)" class="btn-3d w-9 h-9 rounded-xl bg-white border-2 border-purple-300 font-kid text-xl font-bold text-purple-700 shadow-[0_3px_0_#d8b4fe] cursor-pointer">-</button>
+                            <span id="tt-selected-count" class="font-kid text-3xl font-bold text-rose-600 min-w-[3rem] text-center">10</span>
+                            <button type="button" onclick="adjustTTCount(1)" class="btn-3d w-9 h-9 rounded-xl bg-white border-2 border-purple-300 font-kid text-xl font-bold text-purple-700 shadow-[0_3px_0_#d8b4fe] cursor-pointer">+</button>
+                        </div>
+                    </div>
+
+                    <input id="tt-count-slider" type="range" min="1" max="44" value="10" oninput="handleTTSlider(this.value)" class="w-full accent-purple-600 h-3 bg-purple-200 rounded-lg cursor-pointer my-2">
+
+                    <!-- Quick Preset Buttons -->
+                    <div class="flex flex-wrap items-center justify-center gap-2 mt-2">
+                        <button type="button" onclick="selectTTPreset(5)" class="px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-white text-purple-700 border border-purple-300 hover:bg-purple-100 cursor-pointer">5 Words</button>
+                        <button type="button" onclick="selectTTPreset(10)" class="px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-white text-purple-700 border border-purple-300 hover:bg-purple-100 cursor-pointer">10 Words</button>
+                        <button type="button" onclick="selectTTPreset(20)" class="px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-white text-purple-700 border border-purple-300 hover:bg-purple-100 cursor-pointer">20 Words</button>
+                        <button type="button" onclick="selectTTPreset(44)" class="px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-white text-purple-700 border border-purple-300 hover:bg-purple-100 cursor-pointer">All 44!</button>
+                        <button type="button" onclick="selectTTUnmastered()" class="px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 cursor-pointer">⭐ Still Learning</button>
+                    </div>
+                </div>
+
+                <!-- Scrollable Word Picker Grid -->
+                <div class="mb-5">
+                    <div class="flex items-center justify-between mb-2 px-1">
+                        <span class="text-xs sm:text-sm font-extrabold text-slate-500 uppercase">Tap words to include/exclude:</span>
+                        <button type="button" onclick="shuffleTTSelection()" class="text-xs font-extrabold text-purple-600 hover:text-purple-800 underline cursor-pointer">🎲 Pick Random Set</button>
+                    </div>
+                    <div id="tt-word-picker" class="grid grid-cols-4 sm:grid-cols-5 gap-1.5 sm:gap-2 max-h-52 overflow-y-auto p-2 bg-slate-50 rounded-2xl border-2 border-slate-200">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Big Start Button -->
+                <button type="button" onclick="startTimeTrial()" id="tt-start-btn" class="btn-3d w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-kid text-2xl sm:text-3xl font-bold py-4 rounded-2xl shadow-[0_6px_0_#047857] border-2 border-emerald-300 flex items-center justify-center gap-3 cursor-pointer">
+                    <span>🚀</span> <span>Start Time Trial!</span>
+                </button>
+            </div>
+
+            <!-- STEP 2: ACTIVE READING RUN -->
+            <div id="tt-active" class="hidden w-full flex flex-col items-center">
+                <!-- Live Timer & Progress Bar -->
+                <div class="w-full max-w-md bg-white/95 rounded-2xl p-3 sm:p-4 shadow-md border-2 border-purple-300 mb-3 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="text-2xl">⏱️</span>
+                        <span id="tt-live-timer" class="font-kid text-2xl sm:text-3xl font-bold text-purple-700 tabular-nums">0.0s</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs font-extrabold uppercase text-slate-400 block">Progress</span>
+                        <span id="tt-progress-text" class="font-kid text-xl font-bold text-rose-600">1 / 10</span>
+                    </div>
+                </div>
+
+                <!-- Progress Fill Bar -->
+                <div class="w-full max-w-md h-3 bg-purple-100 rounded-full overflow-hidden mb-3 border border-purple-200">
+                    <div id="tt-progress-bar" class="h-full bg-gradient-to-r from-purple-500 to-rose-500 transition-all duration-300" style="width: 10%"></div>
+                </div>
+
+                <!-- Popcorn Word Card -->
+                <div onclick="speakTTCurrentHint()" class="popcorn-card w-full max-w-md aspect-[4/3] rounded-[3rem] flex flex-col items-center justify-center p-6 relative cursor-pointer select-none my-1">
+                    <span class="absolute top-5 left-7 text-xs sm:text-sm font-extrabold text-purple-700 bg-purple-100 px-3 py-1 rounded-full">Read out loud! 🗣️</span>
+                    
+                    <div id="tt-current-word" class="font-kid text-7xl sm:text-8xl font-bold text-slate-800 tracking-wide animate-pop-in text-center">
+                        the
+                    </div>
+
+                    <div class="mt-4 flex items-center gap-2 bg-amber-100 text-amber-800 px-4 py-1.5 rounded-full font-bold text-xs sm:text-sm border border-amber-300">
+                        <span>🔊</span> <span>Need a hint? Tap card to hear</span>
+                    </div>
+                </div>
+
+                <!-- Next / Finish Button -->
+                <div class="w-full max-w-md flex gap-3 mt-4">
+                    <button type="button" onclick="cancelTimeTrial()" class="btn-3d bg-white hover:bg-slate-100 text-slate-600 font-kid text-lg font-bold py-4 px-5 rounded-2xl shadow-[0_5px_0_#cbd5e1] border-2 border-slate-200 cursor-pointer">
+                        ✖ Quit
+                    </button>
+                    <button type="button" onclick="nextTimeTrialWord()" id="tt-next-btn" class="btn-3d flex-grow bg-emerald-500 hover:bg-emerald-600 text-white font-kid text-2xl sm:text-3xl font-bold py-4 px-6 rounded-2xl shadow-[0_6px_0_#047857] border-2 border-emerald-400 flex items-center justify-center gap-2 cursor-pointer">
+                        <span>Next Word!</span> <span>➡️</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- STEP 3: FUN ANIMATED RESULTS & AWARD SCREEN -->
+            <div id="tt-results" class="hidden w-full max-w-lg bg-gradient-to-b from-white via-amber-50 to-yellow-100 rounded-[2.5rem] p-6 sm:p-8 shadow-2xl border-4 border-amber-400 text-center animate-pop-in relative overflow-hidden">
+                <!-- Animated Trophy & Stars -->
+                <div class="flex justify-center items-center gap-2 mb-2">
+                    <span class="text-4xl animate-bounce" style="animation-delay: 0.1s">⭐</span>
+                    <span class="text-6xl sm:text-7xl animate-float">🏆</span>
+                    <span class="text-4xl animate-bounce" style="animation-delay: 0.25s">⭐</span>
+                </div>
+
+                <div id="tt-award-badge" class="inline-block bg-rose-500 text-white font-kid text-base sm:text-lg font-bold px-4 py-1 rounded-full shadow-sm mb-2">
+                    POPCORN SPEED CHAMPION!
+                </div>
+
+                <h2 class="font-kid text-3xl sm:text-4xl font-bold text-slate-800 mb-4">
+                    Amazing Reading! 🎉
+                </h2>
+
+                <!-- Big Time Display Box -->
+                <div class="bg-white rounded-3xl p-5 border-4 border-amber-300 shadow-inner mb-5">
+                    <div class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-amber-700 mb-1">
+                        Total Time for <span id="tt-result-word-count">10</span> Words
+                    </div>
+                    <div id="tt-final-time" class="font-kid text-5xl sm:text-6xl font-bold text-purple-600 my-1">
+                        18.4s
+                    </div>
+                    <div id="tt-avg-pace" class="text-sm font-bold text-slate-500 mt-1">
+                        Average: 1.8 seconds per word! ⚡
+                    </div>
+                </div>
+
+                <!-- Words Completed Pill Summary -->
+                <div class="mb-6">
+                    <p class="text-xs font-extrabold uppercase text-slate-500 mb-2">Words You Read:</p>
+                    <div id="tt-completed-pills" class="flex flex-wrap justify-center gap-1.5 max-h-28 overflow-y-auto p-1">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button type="button" onclick="replaySameTimeTrial()" class="btn-3d bg-amber-400 hover:bg-amber-500 text-amber-950 font-kid text-xl font-bold py-4 px-4 rounded-2xl shadow-[0_5px_0_#d97706] border-2 border-amber-300 flex items-center justify-center gap-2 cursor-pointer">
+                        <span>🔄</span> <span>Play Again!</span>
+                    </button>
+                    <button type="button" onclick="resetToTTSetup()" class="btn-3d bg-purple-500 hover:bg-purple-600 text-white font-kid text-xl font-bold py-4 px-4 rounded-2xl shadow-[0_5px_0_#6b21a8] border-2 border-purple-400 flex items-center justify-center gap-2 cursor-pointer">
+                        <span>🎛️</span> <span>Pick New Words</span>
+                    </button>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- MODE 3: FULL WORD CHART (Matches the Teacher's Pink Sheet!) -->
+        <section id="view-grid" class="hidden w-full flex flex-col items-center">
+            <div class="w-full bg-pink-400/95 p-4 sm:p-6 rounded-[2rem] shadow-xl border-4 border-pink-500">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4 bg-white/90 p-3 rounded-2xl">
+                    <div>
+                        <h2 class="font-kid text-xl sm:text-2xl font-bold text-pink-600">Classroom Popcorn Chart</h2>
+                        <p class="text-xs sm:text-sm font-bold text-slate-600">Tap any word to hear it! Gold stars = Mastered!</p>
+                    </div>
+                    <button type="button" onclick="confirmResetProgress()" class="text-xs font-extrabold bg-rose-100 hover:bg-rose-200 text-rose-700 px-3 py-2 rounded-xl border border-rose-300 cursor-pointer">
+                        Reset Stars
+                    </button>
+                </div>
+
+                <!-- 5-column grid matching the exact layout of the pink sheet -->
+                <div id="word-grid-container" class="grid grid-cols-3 sm:grid-cols-5 gap-2 sm:gap-3">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Custom Confirmation Modal (No browser alert/confirm used) -->
+    <div id="reset-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border-4 border-amber-300 animate-pop-in">
+            <div class="text-5xl mb-3">🍿</div>
+            <h3 class="font-kid text-2xl font-bold text-slate-800 mb-2">Empty Popcorn Bucket?</h3>
+            <p class="text-slate-600 font-semibold mb-6">This will clear all earned stars so you can start fresh!</p>
+            <div class="grid grid-cols-2 gap-3">
+                <button type="button" onclick="closeResetModal()" class="btn-3d bg-slate-200 text-slate-700 font-kid text-lg font-bold py-3 rounded-2xl shadow-[0_4px_0_#94a3b8] cursor-pointer">Cancel</button>
+                <button type="button" onclick="resetAllProgress()" class="btn-3d bg-rose-500 text-white font-kid text-lg font-bold py-3 rounded-2xl shadow-[0_4px_0_#be123c] cursor-pointer">Yes, Clear</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Complete list of all 44 Popcorn Words extracted row-by-row from the teacher's pink sheet.
+         */
+        const POPCORN_ROWS = [
+            ["I", "am", "a", "can", "see"],
+            ["the", "my", "like", "will", "to"],
+            ["and", "is", "it", "go", "for"],
+            ["got", "get", "off", "play", "with"],
+            ["has", "us", "we", "of", "but"],
+            ["no", "yes", "he", "she", "you"],
+            ["put", "are", "not", "said", "on"],
+            ["was", "look", "let", "do", "went"],
+            ["me", "what", "come", "little"]
+        ];
+
+        // Flatten into a single array of objects with metadata
+        const ALL_WORDS = [];
+        POPCORN_ROWS.forEach((rowWords, rowIndex) => {
+            rowWords.forEach((word) => {
+                ALL_WORDS.push({ word, row: rowIndex });
+            });
+        });
+
+        // Application State
+        let masteredSet = new Set();
+        let currentMode = 'learn';
+        let currentFilter = 'all';
+        let filteredWords = [...ALL_WORDS];
+        let currentIndex = 0;
+
+        // Game State
+        let gameTargetWord = "";
+        let gameStreak = 0;
+        let isGameLocked = false;
+
+        // Time Trial State
+        let ttSelectedWords = new Set();
+        let ttRunQueue = [];
+        let ttRunIndex = 0;
+        let ttStartTime = 0;
+        let ttTimerInterval = null;
+
+        // Audio / Speech Setup
+        let synth = null;
+
+        /**
+         * Load saved progress from localStorage safely
+         */
+        function loadProgress() {
+            try {
+                const saved = localStorage.getItem('popcorn_mastered_v1');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) {
+                        masteredSet = new Set(parsed);
+                    }
+                }
+            } catch (e) {
+                console.warn("Could not load saved progress:", e);
+            }
+            updateBucketCounter();
+        }
+
+        /**
+         * Save progress to localStorage safely
+         */
+        function saveProgress() {
+            try {
+                localStorage.setItem('popcorn_mastered_v1', JSON.stringify(Array.from(masteredSet)));
+            } catch (e) {
+                console.warn("Could not save progress:", e);
+            }
+            updateBucketCounter();
+        }
+
+        function updateBucketCounter() {
+            const countEl = document.getElementById('mastered-count');
+            const totalEl = document.getElementById('total-count');
+            if (countEl) countEl.textContent = masteredSet.size;
+            if (totalEl) totalEl.textContent = ALL_WORDS.length;
+        }
+
+        /**
+         * Kid-friendly sound synthesizer using Tone.js (with safe fallback)
+         */
+        function playSound(type) {
+            try {
+                if (typeof Tone === 'undefined') return;
+                if (Tone.context && Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "triangle" },
+                        envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.2 }
+                    }).toDestination();
+                    synth.volume.value = -8;
+                }
+                const now = Tone.now();
+                if (type === 'click') {
+                    synth.triggerAttackRelease("C5", "32n", now);
+                } else if (type === 'pop') {
+                    synth.triggerAttackRelease(["E5", "G5"], "16n", now);
+                } else if (type === 'success') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.08);
+                    synth.triggerAttackRelease("G5", "16n", now + 0.16);
+                    synth.triggerAttackRelease("C6", "8n", now + 0.24);
+                } else if (type === 'tryAgain') {
+                    synth.triggerAttackRelease("E4", "16n", now);
+                    synth.triggerAttackRelease("C4", "8n", now + 0.12);
+                }
+            } catch (e) {
+                // Audio errors should never block interaction
+            }
+        }
+
+        /**
+         * Speak a word clearly using the browser's Web Speech API
+         */
+        function speakWord(word) {
+            try {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+
+                // Pronounce standalone "a" and "I" cleanly for kids
+                let spokenText = word;
+                if (word === "a") spokenText = "uh";
+
+                const utterance = new SpeechSynthesisUtterance(spokenText);
+                utterance.rate = 0.85; // Slightly slower for a 5-year-old
+                utterance.pitch = 1.1; // Warm, friendly tone
+
+                const voices = window.speechSynthesis.getVoices();
+                const preferred = voices.find(v => v.lang.startsWith('en') && (v.name.includes('Samantha') || v.name.includes('Google US English') || v.name.includes('Female')));
+                if (preferred) utterance.voice = preferred;
+
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {
+                // Speech fallback safety
+            }
+        }
+
+        /**
+         * Launch colorful confetti particles for celebrations
+         */
+        function launchConfetti(count = 25) {
+            const container = document.getElementById('confetti-container');
+            if (!container) return;
+            const emojis = ['🍿', '⭐', '🎉', '✨', '💛', '🌟'];
+            for (let i = 0; i < count; i++) {
+                const el = document.createElement('div');
+                el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+                el.style.position = 'fixed';
+                el.style.left = `${Math.random() * 100}vw`;
+                el.style.top = `-30px`;
+                el.style.fontSize = `${18 + Math.random() * 18}px`;
+                el.style.animation = `confettiFall ${1.5 + Math.random() * 1.5}s linear forwards`;
+                el.style.animationDelay = `${Math.random() * 0.3}s`;
+                container.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        /**
+         * Switch between Practice, Pop Game, Time Trial, and Word Chart
+         */
+        function switchMode(mode) {
+            playSound('click');
+            currentMode = mode;
+            stopTTTimer();
+
+            // Update Tab Styles
+            const tabs = ['learn', 'game', 'timetrial', 'grid'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const view = document.getElementById(`view-${t}`);
+                if (!btn || !view) return;
+                if (t === mode) {
+                    btn.className = "btn-3d font-kid text-base sm:text-lg font-bold py-3 px-2 rounded-2xl bg-rose-500 text-white shadow-[0_5px_0_#be123c] border-2 border-rose-400 flex items-center justify-center gap-1.5 cursor-pointer";
+                    view.classList.remove('hidden');
+                } else {
+                    btn.className = "btn-3d font-kid text-base sm:text-lg font-bold py-3 px-2 rounded-2xl bg-white text-slate-700 shadow-[0_5px_0_#cbd5e1] border-2 border-slate-200 flex items-center justify-center gap-1.5 cursor-pointer";
+                    view.classList.add('hidden');
+                }
+            });
+
+            if (mode === 'learn') {
+                renderFlashcard(false);
+            } else if (mode === 'game') {
+                startNewGameRound();
+            } else if (mode === 'timetrial') {
+                initTimeTrialSetup();
+            } else if (mode === 'grid') {
+                renderWordGrid();
+            }
+        }
+
+        /**
+         * ==========================================
+         * PRACTICE FLASHCARD MODE LOGIC
+         * ==========================================
+         */
+        function setRowFilter(filter) {
+            playSound('click');
+            currentFilter = filter;
+            currentIndex = 0;
+
+            // Update filter pill styles
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.className = "filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-white text-slate-600 border border-slate-200 whitespace-nowrap cursor-pointer";
+            });
+            const activeBtn = document.getElementById(`filter-${filter}`);
+            if (activeBtn) {
+                activeBtn.className = "filter-btn px-3 py-1.5 rounded-full text-sm font-extrabold bg-amber-500 text-white shadow-sm whitespace-nowrap cursor-pointer";
+            }
+
+            if (filter === 'all') {
+                filteredWords = [...ALL_WORDS];
+            } else if (filter === 'need') {
+                const unmastered = ALL_WORDS.filter(item => !masteredSet.has(item.word));
+                filteredWords = unmastered.length > 0 ? unmastered : [...ALL_WORDS];
+            } else {
+                filteredWords = ALL_WORDS.filter(item => item.row === filter);
+            }
+
+            renderFlashcard(true);
+        }
+
+        function renderFlashcard(autoSpeak = false) {
+            if (filteredWords.length === 0) {
+                filteredWords = [...ALL_WORDS];
+            }
+            if (currentIndex >= filteredWords.length) currentIndex = 0;
+            if (currentIndex < 0) currentIndex = filteredWords.length - 1;
+
+            const currentObj = filteredWords[currentIndex];
+            const word = currentObj.word;
+            const isMastered = masteredSet.has(word);
+
+            const wordEl = document.getElementById('flashcard-word');
+            wordEl.classList.remove('animate-pop-in');
+            void wordEl.offsetWidth;
+            wordEl.textContent = word;
+            wordEl.classList.add('animate-pop-in');
+
+            document.getElementById('card-counter').textContent = `${currentIndex + 1} / ${filteredWords.length}`;
+
+            const starEl = document.getElementById('card-star');
+            const masterBtn = document.getElementById('btn-master');
+            const masterText = document.getElementById('btn-master-text');
+
+            if (isMastered) {
+                starEl.textContent = '🌟';
+                starEl.style.transform = 'scale(1.2)';
+                masterBtn.className = "btn-3d bg-amber-500 hover:bg-amber-600 text-white font-kid text-lg sm:text-xl font-bold py-4 px-2 rounded-2xl shadow-[0_5px_0_#b45309] border-2 border-amber-400 flex items-center justify-center gap-1 cursor-pointer";
+                masterText.textContent = "Mastered!";
+            } else {
+                starEl.textContent = '⭐';
+                starEl.style.opacity = '0.35';
+                starEl.style.transform = 'scale(1)';
+                masterBtn.className = "btn-3d bg-emerald-500 hover:bg-emerald-600 text-white font-kid text-lg sm:text-xl font-bold py-4 px-2 rounded-2xl shadow-[0_5px_0_#047857] border-2 border-emerald-400 flex items-center justify-center gap-1 cursor-pointer";
+                masterText.textContent = "Got It!";
+            }
+            if (isMastered) starEl.style.opacity = '1';
+
+            if (autoSpeak) {
+                speakWord(word);
+            }
+        }
+
+        function speakCurrentWord() {
+            playSound('pop');
+            const currentObj = filteredWords[currentIndex];
+            if (currentObj) {
+                speakWord(currentObj.word);
+            }
+        }
+
+        function nextCard() {
+            playSound('click');
+            currentIndex = (currentIndex + 1) % filteredWords.length;
+            renderFlashcard(true);
+        }
+
+        function prevCard() {
+            playSound('click');
+            currentIndex = (currentIndex - 1 + filteredWords.length) % filteredWords.length;
+            renderFlashcard(true);
+        }
+
+        function toggleMasteredCurrent() {
+            const currentObj = filteredWords[currentIndex];
+            if (!currentObj) return;
+            const word = currentObj.word;
+
+            if (masteredSet.has(word)) {
+                masteredSet.delete(word);
+                playSound('click');
+            } else {
+                masteredSet.add(word);
+                playSound('success');
+                launchConfetti(18);
+            }
+            saveProgress();
+            renderFlashcard(false);
+        }
+
+        /**
+         * ==========================================
+         * POP THE WORD LISTENING GAME LOGIC
+         * ==========================================
+         */
+        function startNewGameRound() {
+            isGameLocked = false;
+            const feedbackEl = document.getElementById('game-feedback');
+            feedbackEl.textContent = "Listen carefully and pop the word!";
+            feedbackEl.className = "h-10 mt-5 flex items-center justify-center font-kid text-xl sm:text-2xl font-bold text-sky-600";
+
+            // Pick 4 distinct random words
+            const shuffled = [...ALL_WORDS].sort(() => Math.random() - 0.5);
+            const choices = shuffled.slice(0, 4);
+            const targetObj = choices[Math.floor(Math.random() * choices.length)];
+            gameTargetWord = targetObj.word;
+
+            const container = document.getElementById('game-choices');
+            container.innerHTML = '';
+
+            choices.forEach(item => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = "popcorn-card py-6 sm:py-8 px-4 rounded-3xl font-kid text-4xl sm:text-5xl font-bold text-slate-800 cursor-pointer animate-pop-in flex items-center justify-center";
+                btn.textContent = item.word;
+                btn.onclick = () => handleGameGuess(item.word, btn);
+                container.appendChild(btn);
+            });
+
+            setTimeout(() => speakGameTarget(), 250);
+        }
+
+        function speakGameTarget() {
+            if (gameTargetWord) {
+                speakWord(gameTargetWord);
+            }
+        }
+
+        function handleGameGuess(selectedWord, btnElement) {
+            if (isGameLocked) return;
+            const feedbackEl = document.getElementById('game-feedback');
+
+            if (selectedWord === gameTargetWord) {
+                isGameLocked = true;
+                gameStreak++;
+                document.getElementById('game-streak').textContent = gameStreak;
+
+                playSound('success');
+                launchConfetti(22);
+
+                btnElement.style.background = "radial-gradient(circle, #A7F3D0 0%, #34D399 100%)";
+                btnElement.style.borderColor = "#059669";
+
+                feedbackEl.textContent = `🎉 Awesome! That's "${gameTargetWord}"!`;
+                feedbackEl.className = "h-10 mt-5 flex items-center justify-center font-kid text-2xl font-bold text-emerald-600";
+
+                setTimeout(() => {
+                    startNewGameRound();
+                }, 1300);
+            } else {
+                gameStreak = 0;
+                document.getElementById('game-streak').textContent = gameStreak;
+                playSound('tryAgain');
+                speakWord(selectedWord);
+
+                btnElement.classList.remove('animate-shake');
+                void btnElement.offsetWidth;
+                btnElement.classList.add('animate-shake');
+                btnElement.style.opacity = "0.55";
+
+                feedbackEl.textContent = `That says "${selectedWord}". Try again!`;
+                feedbackEl.className = "h-10 mt-5 flex items-center justify-center font-kid text-xl sm:text-2xl font-bold text-rose-500";
+            }
+        }
+
+        /**
+         * ==========================================
+         * TIME TRIAL MODE LOGIC
+         * ==========================================
+         */
+        function initTimeTrialSetup() {
+            if (ttSelectedWords.size === 0) {
+                selectTTPreset(10, false);
+            } else {
+                renderTTPicker();
+            }
+            showTTStep('setup');
+        }
+
+        function showTTStep(step) {
+            document.getElementById('tt-setup').classList.toggle('hidden', step !== 'setup');
+            document.getElementById('tt-active').classList.toggle('hidden', step !== 'active');
+            document.getElementById('tt-results').classList.toggle('hidden', step !== 'results');
+        }
+
+        function selectTTPreset(count, withSound = true) {
+            if (withSound) playSound('click');
+            const clamped = Math.max(1, Math.min(ALL_WORDS.length, parseInt(count, 10) || 1));
+            const shuffled = [...ALL_WORDS].sort(() => Math.random() - 0.5);
+            ttSelectedWords = new Set(shuffled.slice(0, clamped).map(item => item.word));
+            renderTTPicker();
+        }
+
+        function selectTTUnmastered() {
+            playSound('click');
+            const unmastered = ALL_WORDS.filter(item => !masteredSet.has(item.word));
+            if (unmastered.length === 0) {
+                selectTTPreset(10, false);
+            } else {
+                ttSelectedWords = new Set(unmastered.map(item => item.word));
+                renderTTPicker();
+            }
+        }
+
+        function handleTTSlider(val) {
+            selectTTPreset(val, false);
+        }
+
+        function adjustTTCount(delta) {
+            playSound('click');
+            const current = ttSelectedWords.size;
+            const nextCount = Math.max(1, Math.min(ALL_WORDS.length, current + delta));
+            if (nextCount > current) {
+                const unselected = ALL_WORDS.filter(w => !ttSelectedWords.has(w.word)).sort(() => Math.random() - 0.5);
+                for (let i = 0; i < nextCount - current && i < unselected.length; i++) {
+                    ttSelectedWords.add(unselected[i].word);
+                }
+            } else if (nextCount < current) {
+                const arr = Array.from(ttSelectedWords);
+                ttSelectedWords = new Set(arr.slice(0, nextCount));
+            }
+            renderTTPicker();
+        }
+
+        function shuffleTTSelection() {
+            playSound('pop');
+            const count = ttSelectedWords.size || 10;
+            selectTTPreset(count, false);
+        }
+
+        function toggleTTWord(word) {
+            playSound('click');
+            if (ttSelectedWords.has(word)) {
+                if (ttSelectedWords.size > 1) {
+                    ttSelectedWords.delete(word);
+                }
+            } else {
+                ttSelectedWords.add(word);
+            }
+            renderTTPicker();
+        }
+
+        function renderTTPicker() {
+            const count = ttSelectedWords.size;
+            document.getElementById('tt-selected-count').textContent = count;
+            document.getElementById('tt-count-slider').value = count;
+
+            const container = document.getElementById('tt-word-picker');
+            container.innerHTML = '';
+
+            ALL_WORDS.forEach(item => {
+                const isSelected = ttSelectedWords.has(item.word);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = item.word;
+                btn.className = isSelected
+                    ? "py-1.5 px-2 rounded-xl font-kid text-base sm:text-lg font-bold bg-purple-600 text-white shadow-sm border border-purple-700 transition cursor-pointer"
+                    : "py-1.5 px-2 rounded-xl font-kid text-base sm:text-lg font-bold bg-white text-slate-500 border border-slate-200 hover:bg-purple-50 transition cursor-pointer";
+                btn.onclick = () => toggleTTWord(item.word);
+                container.appendChild(btn);
+            });
+        }
+
+        function startTimeTrial() {
+            if (ttSelectedWords.size === 0) {
+                selectTTPreset(10, false);
+            }
+            playSound('pop');
+
+            ttRunQueue = Array.from(ttSelectedWords).sort(() => Math.random() - 0.5);
+            ttRunIndex = 0;
+
+            showTTStep('active');
+            renderTTActiveCard();
+
+            stopTTTimer();
+            ttStartTime = performance.now();
+            ttTimerInterval = setInterval(updateTTTimerDisplay, 50);
+        }
+
+        function stopTTTimer() {
+            if (ttTimerInterval) {
+                clearInterval(ttTimerInterval);
+                ttTimerInterval = null;
+            }
+        }
+
+        function updateTTTimerDisplay() {
+            const elapsedSeconds = (performance.now() - ttStartTime) / 1000;
+            document.getElementById('tt-live-timer').textContent = `${elapsedSeconds.toFixed(1)}s`;
+        }
+
+        function renderTTActiveCard() {
+            const total = ttRunQueue.length;
+            const currentWord = ttRunQueue[ttRunIndex];
+
+            const wordEl = document.getElementById('tt-current-word');
+            wordEl.classList.remove('animate-pop-in');
+            void wordEl.offsetWidth;
+            wordEl.textContent = currentWord;
+            wordEl.classList.add('animate-pop-in');
+
+            document.getElementById('tt-progress-text').textContent = `${ttRunIndex + 1} / ${total}`;
+            const pct = ((ttRunIndex + 1) / total) * 100;
+            document.getElementById('tt-progress-bar').style.width = `${pct}%`;
+
+            const nextBtn = document.getElementById('tt-next-btn');
+            if (ttRunIndex === total - 1) {
+                nextBtn.innerHTML = `<span>Finish!</span> <span>🏁</span>`;
+                nextBtn.className = "btn-3d flex-grow bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-kid text-2xl sm:text-3xl font-bold py-4 px-6 rounded-2xl shadow-[0_6px_0_#c2410c] border-2 border-amber-300 flex items-center justify-center gap-2 cursor-pointer";
+            } else {
+                nextBtn.innerHTML = `<span>Next Word!</span> <span>➡️</span>`;
+                nextBtn.className = "btn-3d flex-grow bg-emerald-500 hover:bg-emerald-600 text-white font-kid text-2xl sm:text-3xl font-bold py-4 px-6 rounded-2xl shadow-[0_6px_0_#047857] border-2 border-emerald-400 flex items-center justify-center gap-2 cursor-pointer";
+            }
+        }
+
+        function speakTTCurrentHint() {
+            playSound('pop');
+            const word = ttRunQueue[ttRunIndex];
+            if (word) speakWord(word);
+        }
+
+        function nextTimeTrialWord() {
+            if (ttRunIndex < ttRunQueue.length - 1) {
+                playSound('pop');
+                ttRunIndex++;
+                renderTTActiveCard();
+            } else {
+                finishTimeTrial();
+            }
+        }
+
+        function cancelTimeTrial() {
+            stopTTTimer();
+            playSound('click');
+            showTTStep('setup');
+        }
+
+        function finishTimeTrial() {
+            stopTTTimer();
+            const totalSeconds = (performance.now() - ttStartTime) / 1000;
+            const count = ttRunQueue.length;
+            const avgSeconds = totalSeconds / count;
+
+            playSound('success');
+            launchConfetti(45);
+            setTimeout(() => launchConfetti(30), 400);
+
+            let formattedTime = "";
+            if (totalSeconds >= 60) {
+                const mins = Math.floor(totalSeconds / 60);
+                const secs = (totalSeconds % 60).toFixed(1);
+                formattedTime = `${mins}m ${secs}s`;
+            } else {
+                formattedTime = `${totalSeconds.toFixed(1)}s`;
+            }
+
+            let badgeTitle = "POPCORN READING STAR! ⭐";
+            if (avgSeconds <= 1.8) {
+                badgeTitle = "⚡ LIGHTNING POPCORN SPEED! ⚡";
+            } else if (avgSeconds <= 3.0) {
+                badgeTitle = "🚀 SUPER ROCKET READER! 🚀";
+            } else if (count >= 20) {
+                badgeTitle = "👑 MARATHON POPCORN ROYALTY! 👑";
+            }
+
+            document.getElementById('tt-award-badge').textContent = badgeTitle;
+            document.getElementById('tt-result-word-count').textContent = `${count} ${count === 1 ? 'Word' : 'Words'}`;
+            document.getElementById('tt-final-time').textContent = formattedTime;
+            document.getElementById('tt-avg-pace').textContent = `Average: ${avgSeconds.toFixed(1)} seconds per word!`;
+
+            const pillsContainer = document.getElementById('tt-completed-pills');
+            pillsContainer.innerHTML = '';
+            ttRunQueue.forEach(w => {
+                const span = document.createElement('span');
+                span.className = "bg-amber-200/80 text-amber-950 font-kid text-base font-bold px-3 py-1 rounded-full border border-amber-300";
+                span.textContent = `🍿 ${w}`;
+                pillsContainer.appendChild(span);
+            });
+
+            showTTStep('results');
+        }
+
+        function replaySameTimeTrial() {
+            startTimeTrial();
+        }
+
+        function resetToTTSetup() {
+            playSound('click');
+            showTTStep('setup');
+        }
+
+        /**
+         * ==========================================
+         * WORD CHART MODE LOGIC
+         * ==========================================
+         */
+        function renderWordGrid() {
+            const container = document.getElementById('word-grid-container');
+            container.innerHTML = '';
+
+            ALL_WORDS.forEach(item => {
+                const isMastered = masteredSet.has(item.word);
+                const cell = document.createElement('button');
+                cell.type = 'button';
+                cell.className = isMastered
+                    ? "btn-3d bg-amber-100 hover:bg-amber-200 border-2 border-amber-400 rounded-2xl py-3 px-2 flex flex-col items-center justify-center shadow-[0_4px_0_#d97706] cursor-pointer relative"
+                    : "btn-3d bg-white hover:bg-pink-50 border-2 border-pink-300 rounded-2xl py-3 px-2 flex flex-col items-center justify-center shadow-[0_4px_0_#db2777] cursor-pointer relative";
+
+                cell.innerHTML = `
+                    <span class="font-kid text-2xl sm:text-3xl font-bold text-slate-800">${item.word}</span>
+                    <span class="text-xs mt-0.5">${isMastered ? '🌟' : '🔊'}</span>
+                `;
+
+                cell.onclick = () => {
+                    playSound('pop');
+                    speakWord(item.word);
+                };
+
+                container.appendChild(cell);
+            });
+        }
+
+        function confirmResetProgress() {
+            playSound('click');
+            document.getElementById('reset-modal').classList.remove('hidden');
+        }
+
+        function closeResetModal() {
+            playSound('click');
+            document.getElementById('reset-modal').classList.add('hidden');
+        }
+
+        function resetAllProgress() {
+            masteredSet.clear();
+            saveProgress();
+            closeResetModal();
+            renderWordGrid();
+            renderFlashcard(false);
+        }
+
+        // Keyboard arrow navigation support for desktop
+        document.addEventListener('keydown', (e) => {
+            if (currentMode === 'learn') {
+                if (e.key === 'ArrowRight') nextCard();
+                if (e.key === 'ArrowLeft') prevCard();
+                if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    speakCurrentWord();
+                }
+            } else if (currentMode === 'timetrial' && !document.getElementById('tt-active').classList.contains('hidden')) {
+                if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    nextTimeTrialWord();
+                }
+            }
+        });
+
+        // Preload voices on browsers that load them asynchronously
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = () => {
+                window.speechSynthesis.getVoices();
+            };
+        }
+
+        // Initialize on load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadProgress();
+            renderFlashcard(false);
+        });
+    </script>
+</body>
+</html>
